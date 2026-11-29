@@ -89,7 +89,7 @@ echo "ok    a file other than a site's is refused, and a good site refused for i
 docker network create --subnet 172.30.245.0/24 edge-test-other >/dev/null
 net 245 >"$work/in/d.net"
 if edge add d "$work/in/d.caddy" "$work/in/d.net" 2>"$work/refused"; then fail "an overlapping network was accepted"; fi
-[ ! -e "$work/sites/d.caddy" ] && [ ! -e "$work/sites/d.net" ] || fail "a site whose network Docker refused was left"
+{ [ ! -e "$work/sites/d.caddy" ] && [ ! -e "$work/sites/d.net" ]; } || fail "a site whose network Docker refused was left"
 net 246 >"$work/in/a2.net"
 if edge add a "$work/in/a.caddy" "$work/in/a2.net" 2>"$work/refused"; then fail "a's network changed in place"; fi
 grep -q "172.30.241.0/29" "$work/sites/a.net" || fail "a's .net file was changed by a refused add"
