@@ -1,0 +1,49 @@
+# The server's shared HTTPS front (README.md): one Caddy holding ports 80 and 443 for
+# every project on the server, in its own compose project (EDGE_PROJECT), so that no project's compose file owns
+# another's name and stopping one project leaves the others served. Started by edge/edge.sh only: it adds, from the
+# sites folder, the network of each site (edge/sites.py), checks the whole configuration, then starts or reloads.
+name: ${EDGE_PROJECT:-edge}
+
+services:
+  caddy:
+    image: ${EDGE_CADDY_IMAGE:-caddy:2.11.9-alpine}
+    # Never back by itself: started by `edge.sh up`, which each project's start runs (README.md, section 4), so
+    # nothing half-starts after a reboot.
+    restart: "no"
+    # The one container the internet talks to: no Linux capability but binding ports 80 and 443, no new privileges,
+    # nothing written outside its two volumes and two small memory folders.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      - /run/caddy:size=1m,mode=0700
+    command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+    volumes:
+      # This file and the sites folder only (no project's other files reach the container); the
+      # folder holds only <site>.caddy and <site>.net files, which edge/sites.py checks.
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${EDGE_SITES_DIR:?run edge/edge.sh, which sets it}:/etc/caddy/sites:ro
+      # The certificates and their keys: outside the project, so no `down --volumes` deletes them (Let's
+      # Encrypt gives 5 certificates a week for the same names). A server that had a Caddy before names that one's
+      # volume in EDGE_DATA_VOLUME, so its certificates stay valid (README.md, section 1).
+      - data:/data
+      - config:/config
+    ports:
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTP_PORT:-80}:80"
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTPS_PORT:-443}:443"
+    # Each request of each site in the container's log, kept to EDGE_LOG_FILES files of EDGE_LOG_MAX_SIZE, so months
+    # of internet noise never fill the disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: ${EDGE_LOG_MAX_SIZE:-10m}
+        max-file: ${EDGE_LOG_FILES:-5}
+    # The networks: one per site, at the site's fixed address, added by edge.sh from the sites folder.
+
+volumes:
+  data:
+    external: true
+    name: ${EDGE_DATA_VOLUME:-edge-caddy-data}
+  config:
