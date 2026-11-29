@@ -1,0 +1,24 @@
+# The shared front's checks (README.md, section 7), on GitHub's own runner: nothing here runs on a server. A public
+# repository: never a self-hosted runner here, where anyone's pull request would run its code.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest==8.3.4
+      - run: python -m pytest -q tests
+      - run: shellcheck edge.sh tests/integration.sh
+      - run: tests/integration.sh

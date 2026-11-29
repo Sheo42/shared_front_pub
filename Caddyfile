@@ -1,0 +1,23 @@
+# The server's shared HTTPS front (README.md): one Caddy for every project on the server,
+# each in its own site file (sites/<site>.caddy, outside every repository). What is here applies to every site; what
+# a site chooses itself (its names, its certificate authority, its headers and limits, where it proxies to) is in
+# its own file. Only Caddy's own defaults otherwise: each site name gets its certificate and its HTTP to HTTPS
+# redirect.
+{
+	# The admin API on a socket inside the container only (no port, not even on the container's own network): `edge.sh
+	# up` reloads the sites through it with `docker exec`, so adding one site never restarts the others.
+	admin unix//run/caddy/admin.sock
+	# A site that uses Caddy's own test authority (`tls internal`, a smoke test) never touches the container's trust.
+	skip_install_trust
+	servers {
+		protocols h1 h2
+		# Slow clients cannot hold connections open (a slow-headers attack), on every site.
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+	}
+}
+
+import /etc/caddy/sites/*.caddy
